@@ -1,0 +1,43 @@
+name: CGV 용산 IMAX 취소표 알리미
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # 30분마다 새로 시작 (한 번에 약 27분 동안 1분 간격으로 확인)
+  workflow_dispatch:          # Actions 화면에서 'Run workflow'로 바로 시작
+
+concurrency:
+  group: megabox-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      - name: 지난번 좌석 기록 불러오기
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: seat-state-${{ github.run_id }}
+          restore-keys: seat-state-
+
+      - name: 좌석 감시
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python cgv_watch.py
+
+      - name: 좌석 기록 저장
+        if: always() && hashFiles('state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: seat-state-${{ github.run_id }}
